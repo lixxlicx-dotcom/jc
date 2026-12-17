@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>JC 3D Keychain — Carabiner Spin & Chain Sway (60FPS)</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b0e14;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: #0b0e14;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      z-index: 50;
+      transition: opacity 0.8s ease, visibility 0.8s ease;
+    }
+    #loading-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+    .loader-ring {
+      width: 38px;
+      height: 38px;
+      border: 3px solid rgba(255, 255, 255, 0.2);
+      border-top-color: #ff85c0;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+      margin-bottom: 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .controls {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      z-index: 20;
+      flex-wrap: nowrap;
+      max-width: 94vw;
+      overflow-x: auto;
+    }
+
+    .glass-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 15px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      transition: all 0.25s ease;
+    }
+
+    .glass-btn:hover {
+      background: rgba(255, 255, 255, 0.32);
+      transform: translateY(-1px);
+    }
+
+    .glass-btn:active {
+      transform: scale(0.96);
+    }
+
+    .glass-btn.export-btn {
+      background: rgba(255, 105, 180, 0.55);
+      border-color: rgba(255, 182, 217, 0.75);
+    }
+
+    .glass-btn.export-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    #status-badge {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 500;
+      z-index: 20;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+    #status-badge.show {
+      opacity: 1;
+    }
+
+    .hidden-input {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="loading-overlay">
+    <div class="loader-ring"></div>
+    <div style="font-size: 13px; letter-spacing: 0.4px;">Memuat scene 3D...</div>
+  </div>
+
+  <div id="status-badge">Merekam 10s @ 60fps... 0%</div>
+
+  <div id="canvas-container"></div>
+
+  <div class="controls">
+    <button class="glass-btn" id="btn-play">Pause</button>
+    <button class="glass-btn" id="btn-reset">Reset</button>
+    <button class="glass-btn export-btn" id="btn-export">Export 10s (60fps)</button>
+    <label class="glass-btn" title="Ganti file jc.glb manual">
+      GLB
+      <input type="file" id="input-glb" class="hidden-input" accept=".glb,.gltf" />
+    </label>
+    <label class="glass-btn" title="Ganti background manual">
+      BG
+      <input type="file" id="input-bg" class="hidden-input" accept="image/*" />
+    </label>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    const container = document.getElementById('canvas-container');
+    const loadingOverlay = document.getElementById('loading-overlay');
+    const statusBadge = document.getElementById('status-badge');
+    const btnPlay = document.getElementById('btn-play');
+    const btnReset = document.getElementById('btn-reset');
+    const btnExport = document.getElementById('btn-export');
+    const inputGlb = document.getElementById('input-glb');
+    const inputBg = document.getElementById('input-bg');
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 0.15, 5.4);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    const hemiLight = new THREE.HemisphereLight(0xdff3ff, 0x7ab85d, 1.35);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.3);
+    keyLight.position.set(4, 6, 5);
+    scene.add(keyLight);
+
+    const sweepLight = new THREE.PointLight(0xffffff, 7.0, 18);
+    sweepLight.position.set(-3, 2, 4);
+    scene.add(sweepLight);
+
+    const pinkRimLight = new THREE.PointLight(0xff99cc, 3.5, 12);
+    pinkRimLight.position.set(3, -1, -3);
+    scene.add(pinkRimLight);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enablePan = false;
+    controls.minDistance = 2.5;
+    controls.maxDistance = 9;
+
+    const textureLoader = new THREE.TextureLoader();
+    let bgTexture = null;
+
+    function applyBackground(url) {
+      textureLoader.load(
+        url,
+        (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          bgTexture = tex;
+          updateBackgroundCover();
+        },
+        undefined,
+        () => {
+          const fallbackCanvas = document.createElement('canvas');
+          fallbackCanvas.width = 1080;
+          fallbackCanvas.height = 1920;
+          const ctx = fallbackCanvas.getContext('2d');
+          const grad = ctx.createLinearGradient(0, 0, 0, 1920);
+          grad.addColorStop(0, '#3a9bdc');
+          grad.addColorStop(0.55, '#a8ddf7');
+          grad.addColorStop(0.75, '#e8f7e4');
+          grad.addColorStop(1, '#5ca135');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 1080, 1920);
+          const fTex = new THREE.CanvasTexture(fallbackCanvas);
+          fTex.colorSpace = THREE.SRGBColorSpace;
+          scene.background = fTex;
+        }
+      );
+    }
+
+    function updateBackgroundCover() {
+      if (!bgTexture || !bgTexture.image) return;
+      const canvasAspect = window.innerWidth / window.innerHeight;
+      const imageAspect = bgTexture.image.width / bgTexture.image.height;
+      if (canvasAspect > imageAspect) {
+        bgTexture.repeat.set(1, imageAspect / canvasAspect);
+        bgTexture.offset.set(0, (1 - bgTexture.repeat.y) / 2);
+      } else {
+        bgTexture.repeat.set(canvasAspect / imageAspect, 1);
+        bgTexture.offset.set((1 - bgTexture.repeat.x) / 2, 0);
+      }
+      scene.background = bgTexture;
+    }
+
+    applyBackground('./bg.jpg');
+
+    // Pivot gantung utama (posisi carabiner atas)
+    const hangerPivot = new THREE.Group();
+    hangerPivot.position.set(0, 1.45, 0);
+    scene.add(hangerPivot);
+
+    // Uniforms untuk efek goyang rantai & charm saat carabiner berputar
+    const swayUniforms = {
+      uTime: { value: 0 },
+      uSpinVel: { value: 0 },
+      uPivotY: { value: 0 },
+      uModelHeight: { value: 2.8 }
+    };
+
+    function injectChainFollowThrough(material, pivotY, modelHeight) {
+      material.envMapIntensity = 1.65;
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms.uTime = swayUniforms.uTime;
+        shader.uniforms.uSpinVel = swayUniforms.uSpinVel;
+        shader.uniforms.uPivotY = { value: pivotY };
+        shader.uniforms.uModelHeight = { value: modelHeight };
+
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+             uniform float uTime;
+             uniform float uSpinVel;
+             uniform float uPivotY;
+             uniform float uModelHeight;`
+          )
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+             // Hitung seberapa jauh vertex berada di bawah titik gantung carabiner (0 di atas, 1 di ujung bawah)
+             float dropFactor = clamp((uPivotY - transformed.y) / max(uModelHeight, 0.001), 0.0, 1.0);
+             float chainWeight = pow(dropFactor, 1.45);
+
+             // Ayunan goyang rantai/charm + lag saat carabiner memutar
+             float flutterX = sin(uTime * 5.2 + transformed.y * 2.4 + transformed.x * 1.5) * 0.085;
+             float flutterZ = cos(uTime * 4.1 + transformed.y * 2.0) * 0.065;
+             float lagFollowX = -uSpinVel * 0.24 * sin(uTime * 3.14159265 * 0.2);
+
+             transformed.x += (flutterX + lagFollowX) * chainWeight;
+             transformed.z += flutterZ * chainWeight;
+             transformed.y -= abs(flutterX) * 0.14 * chainWeight;`
+          );
+      };
+      material.needsUpdate = true;
+    }
+
+    let currentModel = null;
+    const gltfLoader = new GLTFLoader();
+
+    function loadKeychainGLB(url) {
+      loadingOverlay.classList.remove('hidden');
+      gltfLoader.load(
+        url,
+        (gltf) => {
+          if (currentModel) hangerPivot.remove(currentModel);
+          const model = gltf.scene;
+
+          const rawBox = new THREE.Box3().setFromObject(model);
+          const rawSize = rawBox.getSize(new THREE.Vector3());
+          const rawCenter = rawBox.getCenter(new THREE.Vector3());
+          const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z);
+          const scale = 2.7 / (maxDim || 1);
+
+          model.scale.setScalar(scale);
+          model.position.x = -rawCenter.x * scale;
+          model.position.y = -(rawBox.max.y * scale);
+          model.position.z = -rawCenter.z * scale;
+          model.updateMatrixWorld(true);
+
+          const scaledHeight = rawSize.y * scale;
+          // Titik gantung di ruang lokal model ada di y = 0 (karena box.max.y digeser ke y = 0)
+          model.traverse((child) => {
+            if (child.isMesh && child.material) {
+              const mats = Array.isArray(child.material) ? child.material : [child.material];
+              mats.forEach((mat) => {
+                if (mat.isMeshStandardMaterial || mat.isMeshPhysicalMaterial) {
+                  injectChainFollowThrough(mat, 0.0, scaledHeight);
+                }
+              });
+            }
+          });
+
+          hangerPivot.add(model);
+          currentModel = model;
+
+          setTimeout(() => loadingOverlay.classList.add('hidden'), 150);
+        },
+        undefined,
+        () => {
+          loadingOverlay.classList.add('hidden');
+          showToast('Upload jc.glb lewat tombol GLB atau taruh sejajar di GitHub');
+        }
+      );
+    }
+
+    loadKeychainGLB('./jc.glb');
+
+    function showToast(text, duration = 3500) {
+      statusBadge.textContent = text;
+      statusBadge.classList.add('show');
+      setTimeout(() => {
+        if (!isRecording) statusBadge.classList.remove('show');
+      }, duration);
+    }
+
+    inputGlb.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      loadKeychainGLB(URL.createObjectURL(file));
+    });
+
+    inputBg.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      applyBackground(URL.createObjectURL(file));
+    });
+
+    let isPlaying = true;
+    let isRecording = false;
+    let animTime = 0;
+    const clock = new THREE.Clock();
+
+    btnPlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      btnPlay.textContent = isPlaying ? 'Pause' : 'Play';
+    });
+
+    btnReset.addEventListener('click', () => {
+      camera.position.set(0, 0.15, 5.4);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    });
+
+    const LOOP_DURATION = 10; // detik
+
+    function updateAnimation(t) {
+      const phase = (t / LOOP_DURATION) * Math.PI * 2;
+
+      // Carabiner berputar bolak-balik / memutar halus dalam siklus 10 detik
+      const spinY = Math.sin(phase) * 1.35; // putaran kiri-kanan cukup lebar biar terlihat memutar
+      const spinVel = Math.cos(phase) * 1.35; // turunan kecepatan putar untuk efek lag rantai
+
+      hangerPivot.rotation.y = spinY;
+      hangerPivot.rotation.z = Math.sin(phase * 2) * 0.075;
+      hangerPivot.rotation.x = Math.cos(phase) * 0.045;
+
+      swayUniforms.uTime.value = t;
+      swayUniforms.uSpinVel.value = spinVel;
+
+      // Gerakan pantulan cahaya menyapu tekstur chrome & glossy
+      sweepLight.position.x = Math.sin(phase * 2) * 4.5;
+      sweepLight.position.y = 1.6 + Math.cos(phase * 2) * 2.0;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      if (isPlaying || isRecording) {
+        animTime += delta;
+        updateAnimation(animTime);
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      updateBackgroundCover();
+    });
+
+    // Export Video 10 Detik Wajib 60 FPS
+    btnExport.addEventListener('click', () => {
+      if (isRecording) return;
+      isRecording = true;
+      isPlaying = true;
+      btnPlay.textContent = 'Pause';
+      btnExport.disabled = true;
+      animTime = 0;
+
+      const stream = renderer.domElement.captureStream(60);
+      const mimeTypes = [
+        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+        'video/mp4',
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm'
+      ];
+      const selectedMime = mimeTypes.find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+      const ext = selectedMime.includes('mp4') ? 'mp4' : 'webm';
+
+      const recorder = new MediaRecorder(stream, {
+        mimeType: selectedMime,
+        videoBitsPerSecond: 12000000
+      });
+
+      const chunks = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: selectedMime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `jc_keychain_10s_60fps.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+
+        isRecording = false;
+        btnExport.disabled = false;
+        statusBadge.textContent = 'Selesai! Video 60fps terunduh.';
+        setTimeout(() => statusBadge.classList.remove('show'), 3000);
+      };
+
+      recorder.start();
+      statusBadge.classList.add('show');
+
+      const startTime = performance.now();
+      const totalMs = LOOP_DURATION * 1000;
+
+      const progressTimer = setInterval(() => {
+        const elapsed = performance.now() - startTime;
+        const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
+        statusBadge.textContent = `Merekam 10s @ 60fps... ${pct}%`;
+        if (elapsed >= totalMs) {
+          clearInterval(progressTimer);
+          recorder.stop();
+        }
+      }, 100);
+    });
+  </script>
+</body>
+</html>
