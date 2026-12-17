@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>JC 3D Keychain — Carabiner Spin & Chain Sway (60FPS)</title>
+  <title>JC 3D Keychain — 1:1 Square (60FPS)</title>
   <style>
     * {
       margin: 0;
@@ -16,23 +16,29 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #0b0e14;
+      background: #0b0e14;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-
-    #canvas-container {
-      width: 100vw;
-      height: 100vh;
-      position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
     }
 
+    /* Frame Kotak 1:1 responsif */
+    #canvas-container {
+      width: min(94vw, 82vh, 720px);
+      height: min(94vw, 82vh, 720px);
+      aspect-ratio: 1 / 1;
+      position: relative;
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
     canvas {
       display: block;
-      width: 100%;
-      height: 100%;
+      width: 100% !important;
+      height: 100% !important;
       outline: none;
     }
 
@@ -46,7 +52,7 @@
       justify-content: center;
       color: #fff;
       z-index: 50;
-      transition: opacity 0.8s ease, visibility 0.8s ease;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
     }
     #loading-overlay.hidden {
       opacity: 0;
@@ -65,51 +71,45 @@
 
     .controls {
       position: fixed;
-      bottom: 24px;
+      bottom: 20px;
       left: 50%;
       transform: translateX(-50%);
       display: flex;
-      gap: 10px;
-      padding: 10px 14px;
+      gap: 8px;
+      padding: 9px 12px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.14);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.4);
       z-index: 20;
       flex-wrap: nowrap;
-      max-width: 94vw;
+      max-width: 95vw;
       overflow-x: auto;
     }
 
     .glass-btn {
       appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.28);
       background: rgba(255, 255, 255, 0.18);
       color: #ffffff;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
-      padding: 9px 15px;
+      padding: 8px 13px;
       border-radius: 999px;
       cursor: pointer;
       white-space: nowrap;
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-      transition: all 0.25s ease;
+      transition: all 0.2s ease;
     }
 
-    .glass-btn:hover {
-      background: rgba(255, 255, 255, 0.32);
-      transform: translateY(-1px);
-    }
-
-    .glass-btn:active {
-      transform: scale(0.96);
-    }
+    .glass-btn:hover { background: rgba(255, 255, 255, 0.32); }
+    .glass-btn:active { transform: scale(0.96); }
 
     .glass-btn.export-btn {
-      background: rgba(255, 105, 180, 0.55);
-      border-color: rgba(255, 182, 217, 0.75);
+      background: rgba(255, 105, 180, 0.62);
+      border-color: rgba(255, 182, 217, 0.8);
     }
 
     .glass-btn.export-btn:disabled {
@@ -124,10 +124,10 @@
       transform: translateX(-50%);
       padding: 7px 14px;
       border-radius: 999px;
-      background: rgba(0, 0, 0, 0.45);
+      background: rgba(0, 0, 0, 0.6);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.24);
       color: #fff;
       font-size: 12px;
       font-weight: 500;
@@ -136,13 +136,9 @@
       transition: opacity 0.3s ease;
       pointer-events: none;
     }
-    #status-badge.show {
-      opacity: 1;
-    }
+    #status-badge.show { opacity: 1; }
 
-    .hidden-input {
-      display: none;
-    }
+    .hidden-input { display: none; }
   </style>
 </head>
 <body>
@@ -152,14 +148,14 @@
     <div style="font-size: 13px; letter-spacing: 0.4px;">Memuat scene 3D...</div>
   </div>
 
-  <div id="status-badge">Merekam 10s @ 60fps... 0%</div>
+  <div id="status-badge">Merekam 1:1 10s @ 60fps... 0%</div>
 
   <div id="canvas-container"></div>
 
   <div class="controls">
     <button class="glass-btn" id="btn-play">Pause</button>
     <button class="glass-btn" id="btn-reset">Reset</button>
-    <button class="glass-btn export-btn" id="btn-export">Export 10s (60fps)</button>
+    <button class="glass-btn export-btn" id="btn-export">Export 1:1 (60fps)</button>
     <label class="glass-btn" title="Ganti file jc.glb manual">
       GLB
       <input type="file" id="input-glb" class="hidden-input" accept=".glb,.gltf" />
@@ -194,9 +190,12 @@
     const inputGlb = document.getElementById('input-glb');
     const inputBg = document.getElementById('input-bg');
 
+    // Resolusi render internal kotak 1080x1080 agar video hasil export tajam
+    const VIDEO_SIZE = 1080;
+
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 0.15, 5.4);
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+    camera.position.set(0, 0.1, 4.9);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -204,28 +203,29 @@
       preserveDrawingBuffer: true,
       powerPreference: 'high-performance'
     });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(VIDEO_SIZE, VIDEO_SIZE, false);
+    renderer.setPixelRatio(1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.2;
+    renderer.toneMappingExposure = 1.22;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
 
+    // Environment pantulan chrome & glossy
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
 
-    const hemiLight = new THREE.HemisphereLight(0xdff3ff, 0x7ab85d, 1.35);
+    const hemiLight = new THREE.HemisphereLight(0xdff3ff, 0x7ab85d, 1.4);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.3);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.4);
     keyLight.position.set(4, 6, 5);
     scene.add(keyLight);
 
-    const sweepLight = new THREE.PointLight(0xffffff, 7.0, 18);
+    const sweepLight = new THREE.PointLight(0xffffff, 8.0, 18);
     sweepLight.position.set(-3, 2, 4);
     scene.add(sweepLight);
 
-    const pinkRimLight = new THREE.PointLight(0xff99cc, 3.5, 12);
+    const pinkRimLight = new THREE.PointLight(0xff99cc, 3.8, 12);
     pinkRimLight.position.set(3, -1, -3);
     scene.add(pinkRimLight);
 
@@ -234,7 +234,7 @@
     controls.dampingFactor = 0.06;
     controls.enablePan = false;
     controls.minDistance = 2.5;
-    controls.maxDistance = 9;
+    controls.maxDistance = 8.5;
 
     const textureLoader = new THREE.TextureLoader();
     let bgTexture = null;
@@ -250,16 +250,16 @@
         undefined,
         () => {
           const fallbackCanvas = document.createElement('canvas');
-          fallbackCanvas.width = 1080;
-          fallbackCanvas.height = 1920;
+          fallbackCanvas.width = VIDEO_SIZE;
+          fallbackCanvas.height = VIDEO_SIZE;
           const ctx = fallbackCanvas.getContext('2d');
-          const grad = ctx.createLinearGradient(0, 0, 0, 1920);
+          const grad = ctx.createLinearGradient(0, 0, 0, VIDEO_SIZE);
           grad.addColorStop(0, '#3a9bdc');
           grad.addColorStop(0.55, '#a8ddf7');
           grad.addColorStop(0.75, '#e8f7e4');
           grad.addColorStop(1, '#5ca135');
           ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, 1080, 1920);
+          ctx.fillRect(0, 0, VIDEO_SIZE, VIDEO_SIZE);
           const fTex = new THREE.CanvasTexture(fallbackCanvas);
           fTex.colorSpace = THREE.SRGBColorSpace;
           scene.background = fTex;
@@ -267,37 +267,35 @@
       );
     }
 
+    // Crop tengah 1:1 otomatis supaya background tidak gepeng
     function updateBackgroundCover() {
       if (!bgTexture || !bgTexture.image) return;
-      const canvasAspect = window.innerWidth / window.innerHeight;
       const imageAspect = bgTexture.image.width / bgTexture.image.height;
-      if (canvasAspect > imageAspect) {
-        bgTexture.repeat.set(1, imageAspect / canvasAspect);
-        bgTexture.offset.set(0, (1 - bgTexture.repeat.y) / 2);
+      if (1 > imageAspect) {
+        bgTexture.repeat.set(1, imageAspect);
+        bgTexture.offset.set(0, (1 - imageAspect) / 2);
       } else {
-        bgTexture.repeat.set(canvasAspect / imageAspect, 1);
-        bgTexture.offset.set((1 - bgTexture.repeat.x) / 2, 0);
+        bgTexture.repeat.set(1 / imageAspect, 1);
+        bgTexture.offset.set((1 - 1 / imageAspect) / 2, 0);
       }
       scene.background = bgTexture;
     }
 
     applyBackground('./bg.jpg');
 
-    // Pivot gantung utama (posisi carabiner atas)
     const hangerPivot = new THREE.Group();
-    hangerPivot.position.set(0, 1.45, 0);
+    hangerPivot.position.set(0, 1.38, 0);
     scene.add(hangerPivot);
 
-    // Uniforms untuk efek goyang rantai & charm saat carabiner berputar
     const swayUniforms = {
       uTime: { value: 0 },
       uSpinVel: { value: 0 },
       uPivotY: { value: 0 },
-      uModelHeight: { value: 2.8 }
+      uModelHeight: { value: 2.75 }
     };
 
     function injectChainFollowThrough(material, pivotY, modelHeight) {
-      material.envMapIntensity = 1.65;
+      material.envMapIntensity = 1.75;
       material.onBeforeCompile = (shader) => {
         shader.uniforms.uTime = swayUniforms.uTime;
         shader.uniforms.uSpinVel = swayUniforms.uSpinVel;
@@ -316,18 +314,16 @@
           .replace(
             '#include <begin_vertex>',
             `#include <begin_vertex>
-             // Hitung seberapa jauh vertex berada di bawah titik gantung carabiner (0 di atas, 1 di ujung bawah)
              float dropFactor = clamp((uPivotY - transformed.y) / max(uModelHeight, 0.001), 0.0, 1.0);
-             float chainWeight = pow(dropFactor, 1.45);
+             float chainWeight = pow(dropFactor, 1.25);
 
-             // Ayunan goyang rantai/charm + lag saat carabiner memutar
-             float flutterX = sin(uTime * 5.2 + transformed.y * 2.4 + transformed.x * 1.5) * 0.085;
-             float flutterZ = cos(uTime * 4.1 + transformed.y * 2.0) * 0.065;
-             float lagFollowX = -uSpinVel * 0.24 * sin(uTime * 3.14159265 * 0.2);
+             float flutterX = sin(uTime * 5.6 + transformed.y * 2.6 + transformed.x * 1.8) * 0.22;
+             float flutterZ = cos(uTime * 4.4 + transformed.y * 2.2) * 0.16;
+             float lagFollowX = -uSpinVel * 0.45;
 
              transformed.x += (flutterX + lagFollowX) * chainWeight;
              transformed.z += flutterZ * chainWeight;
-             transformed.y -= abs(flutterX) * 0.14 * chainWeight;`
+             transformed.y -= abs(flutterX) * 0.16 * chainWeight;`
           );
       };
       material.needsUpdate = true;
@@ -348,7 +344,7 @@
           const rawSize = rawBox.getSize(new THREE.Vector3());
           const rawCenter = rawBox.getCenter(new THREE.Vector3());
           const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z);
-          const scale = 2.7 / (maxDim || 1);
+          const scale = 2.65 / (maxDim || 1);
 
           model.scale.setScalar(scale);
           model.position.x = -rawCenter.x * scale;
@@ -357,7 +353,6 @@
           model.updateMatrixWorld(true);
 
           const scaledHeight = rawSize.y * scale;
-          // Titik gantung di ruang lokal model ada di y = 0 (karena box.max.y digeser ke y = 0)
           model.traverse((child) => {
             if (child.isMesh && child.material) {
               const mats = Array.isArray(child.material) ? child.material : [child.material];
@@ -371,7 +366,6 @@
 
           hangerPivot.add(model);
           currentModel = model;
-
           setTimeout(() => loadingOverlay.classList.add('hidden'), 150);
         },
         undefined,
@@ -415,28 +409,25 @@
     });
 
     btnReset.addEventListener('click', () => {
-      camera.position.set(0, 0.15, 5.4);
+      camera.position.set(0, 0.1, 4.9);
       controls.target.set(0, 0, 0);
       controls.update();
     });
 
-    const LOOP_DURATION = 10; // detik
+    const LOOP_DURATION = 10;
 
     function updateAnimation(t) {
       const phase = (t / LOOP_DURATION) * Math.PI * 2;
-
-      // Carabiner berputar bolak-balik / memutar halus dalam siklus 10 detik
-      const spinY = Math.sin(phase) * 1.35; // putaran kiri-kanan cukup lebar biar terlihat memutar
-      const spinVel = Math.cos(phase) * 1.35; // turunan kecepatan putar untuk efek lag rantai
+      const spinY = Math.sin(phase) * 1.55;
+      const spinVel = Math.cos(phase) * 1.55;
 
       hangerPivot.rotation.y = spinY;
-      hangerPivot.rotation.z = Math.sin(phase * 2) * 0.075;
-      hangerPivot.rotation.x = Math.cos(phase) * 0.045;
+      hangerPivot.rotation.z = Math.sin(phase * 2) * 0.08;
+      hangerPivot.rotation.x = Math.cos(phase) * 0.04;
 
       swayUniforms.uTime.value = t;
       swayUniforms.uSpinVel.value = spinVel;
 
-      // Gerakan pantulan cahaya menyapu tekstur chrome & glossy
       sweepLight.position.x = Math.sin(phase * 2) * 4.5;
       sweepLight.position.y = 1.6 + Math.cos(phase * 2) * 2.0;
     }
@@ -453,14 +444,7 @@
     }
     animate();
 
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      updateBackgroundCover();
-    });
-
-    // Export Video 10 Detik Wajib 60 FPS
+    // Export Video Kotak 1080x1080, 10 Detik, 60 FPS
     btnExport.addEventListener('click', () => {
       if (isRecording) return;
       isRecording = true;
@@ -495,7 +479,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `jc_keychain_10s_60fps.${ext}`;
+        a.download = `jc_keychain_1x1_10s_60fps.${ext}`;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -503,7 +487,7 @@
 
         isRecording = false;
         btnExport.disabled = false;
-        statusBadge.textContent = 'Selesai! Video 60fps terunduh.';
+        statusBadge.textContent = 'Selesai! Video kotak 60fps terunduh.';
         setTimeout(() => statusBadge.classList.remove('show'), 3000);
       };
 
@@ -516,7 +500,7 @@
       const progressTimer = setInterval(() => {
         const elapsed = performance.now() - startTime;
         const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
-        statusBadge.textContent = `Merekam 10s @ 60fps... ${pct}%`;
+        statusBadge.textContent = `Merekam 1:1 10s @ 60fps... ${pct}%`;
         if (elapsed >= totalMs) {
           clearInterval(progressTimer);
           recorder.stop();
