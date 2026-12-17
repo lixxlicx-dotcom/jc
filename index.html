@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>JC 3D Keychain — 1:1 Square (60FPS)</title>
+  <title>JC 3D Keychain — Fluid Chain Sway 1:1 (60FPS)</title>
   <style>
     * {
       margin: 0;
@@ -23,7 +23,6 @@
       justify-content: center;
     }
 
-    /* Frame Kotak 1:1 responsif */
     #canvas-container {
       width: min(94vw, 82vh, 720px);
       height: min(94vw, 82vh, 720px);
@@ -190,12 +189,12 @@
     const inputGlb = document.getElementById('input-glb');
     const inputBg = document.getElementById('input-bg');
 
-    // Resolusi render internal kotak 1080x1080 agar video hasil export tajam
     const VIDEO_SIZE = 1080;
+    const LOOP_DURATION = 10;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-    camera.position.set(0, 0.1, 4.9);
+    camera.position.set(0, 0.1, 4.95);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -206,27 +205,31 @@
     renderer.setSize(VIDEO_SIZE, VIDEO_SIZE, false);
     renderer.setPixelRatio(1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.22;
+    renderer.toneMappingExposure = 1.25;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
 
-    // Environment pantulan chrome & glossy
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
 
-    const hemiLight = new THREE.HemisphereLight(0xdff3ff, 0x7ab85d, 1.4);
+    // Pencahayaan keliling supaya chrome JC dan charm pink tetap terang dari segala sudut putar
+    const hemiLight = new THREE.HemisphereLight(0xe6f6ff, 0x8bc968, 1.65);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.4);
-    keyLight.position.set(4, 6, 5);
-    scene.add(keyLight);
+    const frontKeyLight = new THREE.DirectionalLight(0xffffff, 2.4);
+    frontKeyLight.position.set(3, 5, 6);
+    scene.add(frontKeyLight);
 
-    const sweepLight = new THREE.PointLight(0xffffff, 8.0, 18);
+    const backFillLight = new THREE.DirectionalLight(0xfff0f8, 2.0);
+    backFillLight.position.set(-4, 3, -6);
+    scene.add(backFillLight);
+
+    const sweepLight = new THREE.PointLight(0xffffff, 8.5, 18);
     sweepLight.position.set(-3, 2, 4);
     scene.add(sweepLight);
 
-    const pinkRimLight = new THREE.PointLight(0xff99cc, 3.8, 12);
-    pinkRimLight.position.set(3, -1, -3);
+    const pinkRimLight = new THREE.PointLight(0xff99cc, 4.0, 12);
+    pinkRimLight.position.set(3, -1, 3);
     scene.add(pinkRimLight);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -267,7 +270,6 @@
       );
     }
 
-    // Crop tengah 1:1 otomatis supaya background tidak gepeng
     function updateBackgroundCover() {
       if (!bgTexture || !bgTexture.image) return;
       const imageAspect = bgTexture.image.width / bgTexture.image.height;
@@ -288,16 +290,17 @@
     scene.add(hangerPivot);
 
     const swayUniforms = {
-      uTime: { value: 0 },
+      uPhase: { value: 0 },
       uSpinVel: { value: 0 },
       uPivotY: { value: 0 },
       uModelHeight: { value: 2.75 }
     };
 
-    function injectChainFollowThrough(material, pivotY, modelHeight) {
-      material.envMapIntensity = 1.75;
+    // Ayunan luwes per rantai/charm (menggunakan uPhase agar loop 10 detik mulus tanpa lompat)
+    function injectFluidChainSway(material, pivotY, modelHeight) {
+      material.envMapIntensity = 1.85;
       material.onBeforeCompile = (shader) => {
-        shader.uniforms.uTime = swayUniforms.uTime;
+        shader.uniforms.uPhase = swayUniforms.uPhase;
         shader.uniforms.uSpinVel = swayUniforms.uSpinVel;
         shader.uniforms.uPivotY = { value: pivotY };
         shader.uniforms.uModelHeight = { value: modelHeight };
@@ -306,7 +309,7 @@
           .replace(
             '#include <common>',
             `#include <common>
-             uniform float uTime;
+             uniform float uPhase;
              uniform float uSpinVel;
              uniform float uPivotY;
              uniform float uModelHeight;`
@@ -314,16 +317,26 @@
           .replace(
             '#include <begin_vertex>',
             `#include <begin_vertex>
+             // 0 di carabiner atas, naik sampai 1 di ujung bawah rantai/charm
              float dropFactor = clamp((uPivotY - transformed.y) / max(uModelHeight, 0.001), 0.0, 1.0);
-             float chainWeight = pow(dropFactor, 1.25);
+             float chainWeight = pow(dropFactor, 1.15);
 
-             float flutterX = sin(uTime * 5.6 + transformed.y * 2.6 + transformed.x * 1.8) * 0.22;
-             float flutterZ = cos(uTime * 4.4 + transformed.y * 2.2) * 0.16;
-             float lagFollowX = -uSpinVel * 0.45;
+             // Variasi fase tiap rantai/charm (kiri-kanan & atas-bawah) agar geraknya saling menyusul luwes
+             float charmPhase = transformed.x * 2.6 + transformed.y * 1.4;
 
-             transformed.x += (flutterX + lagFollowX) * chainWeight;
-             transformed.z += flutterZ * chainWeight;
-             transformed.y -= abs(flutterX) * 0.16 * chainWeight;`
+             // Ayunan pendulum & gelombang luwes (kelipatan integer 2*PI agar loop 10s seamless)
+             float swingX = sin(uPhase * 2.0 + charmPhase) * 0.34
+                          + sin(uPhase * 4.0 - transformed.x * 1.8) * 0.09;
+             float swingZ = cos(uPhase * 2.0 + charmPhase * 0.85) * 0.28;
+
+             // Efek lag/tarikan rantai ke arah berlawanan saat carabiner memutar
+             float lagX = -uSpinVel * 0.55;
+             float lagZ = sin(uPhase) * 0.14;
+
+             transformed.x += (swingX + lagX) * chainWeight;
+             transformed.z += (swingZ + lagZ) * chainWeight;
+             // Sedikit terangkat saat mengayun lebar seperti bandul sungguhan
+             transformed.y -= (abs(swingX) * 0.22 + abs(lagX) * 0.12) * chainWeight;`
           );
       };
       material.needsUpdate = true;
@@ -358,7 +371,7 @@
               const mats = Array.isArray(child.material) ? child.material : [child.material];
               mats.forEach((mat) => {
                 if (mat.isMeshStandardMaterial || mat.isMeshPhysicalMaterial) {
-                  injectChainFollowThrough(mat, 0.0, scaledHeight);
+                  injectFluidChainSway(mat, 0.0, scaledHeight);
                 }
               });
             }
@@ -409,23 +422,23 @@
     });
 
     btnReset.addEventListener('click', () => {
-      camera.position.set(0, 0.1, 4.9);
+      camera.position.set(0, 0.1, 4.95);
       controls.target.set(0, 0, 0);
       controls.update();
     });
 
-    const LOOP_DURATION = 10;
-
     function updateAnimation(t) {
-      const phase = (t / LOOP_DURATION) * Math.PI * 2;
-      const spinY = Math.sin(phase) * 1.55;
-      const spinVel = Math.cos(phase) * 1.55;
+      const phase = ((t % LOOP_DURATION) / LOOP_DURATION) * Math.PI * 2;
+
+      // Carabiner memutar lembut bolak-balik + sedikit ayunan bandul
+      const spinY = Math.sin(phase) * 1.25;
+      const spinVel = Math.cos(phase) * 1.25;
 
       hangerPivot.rotation.y = spinY;
-      hangerPivot.rotation.z = Math.sin(phase * 2) * 0.08;
-      hangerPivot.rotation.x = Math.cos(phase) * 0.04;
+      hangerPivot.rotation.z = Math.sin(phase * 2) * 0.09;
+      hangerPivot.rotation.x = Math.cos(phase) * 0.05;
 
-      swayUniforms.uTime.value = t;
+      swayUniforms.uPhase.value = phase;
       swayUniforms.uSpinVel.value = spinVel;
 
       sweepLight.position.x = Math.sin(phase * 2) * 4.5;
@@ -444,7 +457,6 @@
     }
     animate();
 
-    // Export Video Kotak 1080x1080, 10 Detik, 60 FPS
     btnExport.addEventListener('click', () => {
       if (isRecording) return;
       isRecording = true;
@@ -452,6 +464,7 @@
       btnPlay.textContent = 'Pause';
       btnExport.disabled = true;
       animTime = 0;
+      updateAnimation(0);
 
       const stream = renderer.domElement.captureStream(60);
       const mimeTypes = [
